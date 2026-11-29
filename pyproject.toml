@@ -20,7 +20,7 @@ dependencies = [
     "httpx>=0.24.0",
     "PyJWT>=2.0.0",
     "cryptography>=3.4.0",
-    "dservercore>0.22.0",
+    "dservercore>=0.23.0",
 ]
 
 [project.optional-dependencies]
@@ -32,7 +32,8 @@ test = [
 ]
 
 [project.urls]
-Repository = "https://github.com/livMatS/dserver-token-generator-plugin-oauth2"
+Repository = "https://github.com/jic-dtool/dserver-token-generator-plugin-oauth2"
+Changelog = "https://github.com/jic-dtool/dserver-token-generator-plugin-oauth2/blob/main/CHANGELOG.rst"
 
 [project.entry-points."dservercore.extension"]
 oauth2 = "dserver_token_generator_plugin_oauth2:OAuth2TokenGeneratorPlugin"
