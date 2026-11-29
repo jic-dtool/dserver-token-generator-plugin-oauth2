@@ -7,6 +7,18 @@ The format is based on `Keep a Changelog <https://keepachangelog.com/en/1.0.0/>`
 and this project adheres to `Semantic Versioning <https://semver.org/spec/v2.0.0.html>`_.
 
 
+[0.1.1] - Unreleased
+--------------------
+
+Fixed
+~~~~~
+
+- Declare the dependency on ``requests``: the plugin uses authlib's
+  ``requests_client``, and authlib does not install ``requests``. Without
+  it dserver failed at startup with ``ModuleNotFoundError: No module named
+  'requests'`` unless another package happened to install it
+
+
 [0.1.0] - 2026-11-30
 --------------------
 
