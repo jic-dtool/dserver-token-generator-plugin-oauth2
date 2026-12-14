@@ -60,6 +60,22 @@ class OAuth2ProviderConfig:
     # Field to use as username (from attribute_map values)
     username_field: str = "user_id"
 
+    # OpenID Connect issuer of the provider, e.g. "https://orcid.org". The
+    # identity of a user is "<issuer>/<id at the provider>"; it is stored
+    # in datasets as the identity of their creator. Leave empty for
+    # providers that are not OpenID Connect providers: the identity is then
+    # the id at the provider, and only this server confirms it.
+    issuer: str = ""
+    # Where the provider publishes its signing keys (default: as named by
+    # <issuer>/.well-known/openid-configuration)
+    jwks_url: str = ""
+    # Kind of identity, stored in datasets as creator_scheme (default: the
+    # provider name)
+    identity_scheme: str = ""
+    # Let the provider sign confirmations of creator identities (needs an
+    # issuer and the "openid" scope)
+    provider_signs_confirmations: bool = True
+
     @classmethod
     def from_env(cls) -> "OAuth2ProviderConfig":
         """Create configuration from environment variables."""
@@ -99,6 +115,12 @@ class OAuth2ProviderConfig:
             ),
             attribute_map=attribute_map,
             username_field=os.environ.get("OAUTH2_USERNAME_FIELD", "user_id"),
+            issuer=os.environ.get("OAUTH2_ISSUER", ""),
+            jwks_url=os.environ.get("OAUTH2_JWKS_URL", ""),
+            identity_scheme=os.environ.get("OAUTH2_IDENTITY_SCHEME", ""),
+            provider_signs_confirmations=os.environ.get(
+                "OAUTH2_PROVIDER_SIGNS_CONFIRMATIONS", "true"
+            ).lower() == "true",
         )
 
 
@@ -218,7 +240,10 @@ PROVIDER_PRESETS = {
         "authorization_url": "https://orcid.org/oauth/authorize",
         "token_url": "https://orcid.org/oauth/token",
         "userinfo_url": "",  # ORCID returns user info in token response
-        "scope": "/authenticate",
+        # "openid" authorizes what "/authenticate" does and makes ORCID
+        # issue signed ID tokens, which confirm creator identities.
+        "scope": "openid",
+        "issuer": "https://orcid.org",
         "attribute_map": {
             "orcid": "user_id",
             "name": "display_name",
@@ -230,7 +255,8 @@ PROVIDER_PRESETS = {
         "authorization_url": "https://sandbox.orcid.org/oauth/authorize",
         "token_url": "https://sandbox.orcid.org/oauth/token",
         "userinfo_url": "",
-        "scope": "/authenticate",
+        "scope": "openid",
+        "issuer": "https://sandbox.orcid.org",
         "attribute_map": {
             "orcid": "user_id",
             "name": "display_name",
@@ -257,6 +283,7 @@ PROVIDER_PRESETS = {
         "token_url": "https://oauth2.googleapis.com/token",
         "userinfo_url": "https://openidconnect.googleapis.com/v1/userinfo",
         "scope": "openid email profile",
+        "issuer": "https://accounts.google.com",
         "attribute_map": {
             "sub": "user_id",
             "email": "email",

@@ -94,7 +94,11 @@ environment:
   OAUTH2_CLIENT_SECRET: "${OAUTH2_CLIENT_SECRET:-}"
 
   # ORCID-specific settings
-  OAUTH2_SCOPE: "/authenticate"
+  # "openid" authorizes what "/authenticate" does and makes ORCID issue
+  # signed ID tokens; with the issuer, ORCID signs confirmations of the
+  # creator identity of datasets.
+  OAUTH2_SCOPE: "openid"
+  OAUTH2_ISSUER: "https://orcid.org"   # sandbox: https://sandbox.orcid.org
   OAUTH2_ATTRIBUTE_MAP: "orcid:user_id,name:display_name"
   OAUTH2_USERNAME_FIELD: "user_id"
 
@@ -144,7 +148,8 @@ When the plugin exchanges the authorization code for a token, ORCID returns:
   "token_type": "bearer",
   "refresh_token": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
   "expires_in": 631138518,
-  "scope": "/authenticate",
+  "scope": "openid",
+  "id_token": "eyJraWQiOi...",
   "name": "John Smith",
   "orcid": "0000-0001-2345-6789"
 }
@@ -168,12 +173,25 @@ This is a globally unique, persistent identifier.
 
 | Scope | Description | Use Case |
 |-------|-------------|----------|
-| `/authenticate` | Verify identity only | **Recommended for dserver** |
+| `openid` | Verify identity, with a signed ID token | **Recommended for dserver** |
+| `/authenticate` | Verify identity only | Works for logging in; ORCID then signs nothing |
 | `/read-limited` | Read limited-access data | If you need profile details |
 | `/activities/update` | Update works, education, etc. | Not needed for auth |
 | `/person/update` | Update personal info | Not needed for auth |
 
-For dserver, `/authenticate` is sufficient - we only need to verify the user's identity.
+For dserver, use `openid`. It authorizes the same as `/authenticate` (ORCID
+asks to use one or the other, not both) and makes ORCID return an ID token:
+a statement that the holder of an ORCID iD authenticated, signed with a key
+ORCID publishes at `https://orcid.org/oauth/jwks`. The token repeats the
+`nonce` of the request, which dserver sets to a hash of a dataset when a
+user confirms being its creator (`GET /auth/oauth2/confirm`). The token is
+stored in the dataset: anyone can verify, with ORCID's key and without
+dserver, that the holder of the ORCID iD confirmed being the creator of
+that dataset.
+
+The ID token carries the ORCID iD (`sub`) and may carry the name of the
+user as ORCID returns it; dserver stores the token as issued and takes
+nothing but the iD and the time from it.
 
 ## Sandbox vs Production
 

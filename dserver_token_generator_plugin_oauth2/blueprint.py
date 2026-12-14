@@ -9,6 +9,8 @@ This blueprint provides the following endpoints:
 - POST /auth/oauth2/refresh - Refresh a JWT token, at most until
   JWT_MAX_SESSION_HOURS after the original login
 - POST /auth/oauth2/verify - Verify a JWT token
+- GET /auth/oauth2/confirm - Confirm being the creator of a dataset with
+  the identity provider (see the confirmation module)
 """
 
 import logging
@@ -241,8 +243,14 @@ def callback():
     try:
         config = get_config()
 
-        # Verify state for CSRF protection
+        # A callback that belongs to the confirmation of a creator
+        # identity (see the confirmation module) is no login.
         state = request.args.get("state")
+        pending = confirmation.pending_confirmation(state)
+        if pending is not None:
+            return confirmation.complete_confirmation(pending)
+
+        # Verify state for CSRF protection
         stored_state = session.pop("oauth2_state", None)
 
         if not state or not stored_state or \
@@ -486,8 +494,14 @@ def auth_info():
         "provider": config.oauth2.name,
         "login_url": url_for("oauth2_auth.login", _external=True),
         "configured": bool(config.oauth2.authorization_url and config.oauth2.client_id),
+        # Whether the identity provider signs confirmations of creator
+        # identities (GET /auth/oauth2/confirm?uri=<dataset URI>)
+        "provider_signs_confirmations":
+            identity.provider_signs_confirmations(),
     })
 
 
 # Device authorization flow routes are registered on this blueprint.
 from . import device_flow  # noqa: E402,F401
+# So are the routes confirming creator identities.
+from . import confirmation, identity  # noqa: E402,F401

@@ -7,6 +7,46 @@ The format is based on `Keep a Changelog <https://keepachangelog.com/en/1.0.0/>`
 and this project adheres to `Semantic Versioning <https://semver.org/spec/v2.0.0.html>`_.
 
 
+[Unreleased]
+------------
+
+Upgrading: run ``flask db migrate`` and ``flask db upgrade`` to create the
+``oauth2_provider_key`` table. For ORCID, set ``OAUTH2_SCOPE`` to ``openid``
+(instead of ``/authenticate``) and ``OAUTH2_ISSUER`` to ``https://orcid.org``
+to let ORCID sign confirmations.
+
+Added
+~~~~~
+
+- The plugin is the identity provider of dserver
+  (``dservercore.IdentityProviderABC``): it tells dserver which identity a
+  user logged in with, ``<OAUTH2_ISSUER>/<id at the provider>`` (e.g.
+  ``https://orcid.org/0000-0002-1825-0097``), which dserver stores in
+  datasets as the identity of their creator
+- Confirmations of creator identities signed by the identity provider:
+  ``GET /auth/oauth2/confirm?uri=<dataset URI>`` sends the user through the
+  provider with the nonce of the dataset, and the ID token that comes back
+  is stored in the dataset. Works with OpenID Connect providers
+  (``OAUTH2_ISSUER`` set and ``openid`` in ``OAUTH2_SCOPE``); the
+  confirmation is a statement by the provider that can be verified without
+  this server
+- Confirmations signed by this server, with the key it signs its tokens
+  with, for all providers. Its public key is published by dserver at
+  ``/identity/keys``; ``OAUTH2_BASE_URL`` is the issuer
+- The signing keys of the identity provider are archived when seen (table
+  ``oauth2_provider_key``) and published at ``/identity/keys``, so that
+  confirmations can be verified after the provider has replaced its keys
+- ``OAUTH2_ISSUER``, ``OAUTH2_JWKS_URL``, ``OAUTH2_IDENTITY_SCHEME`` and
+  ``OAUTH2_PROVIDER_SIGNS_CONFIRMATIONS``
+
+Changed
+~~~~~~~
+
+- The ORCID presets request the ``openid`` scope, which authorizes what
+  ``/authenticate`` does and makes ORCID issue signed ID tokens
+- Depends on ``dtool-identity-oidc``
+
+
 [0.1.1] - 2026-11-29
 --------------------
 
