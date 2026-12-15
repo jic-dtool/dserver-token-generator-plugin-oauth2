@@ -35,3 +35,25 @@ class DeviceAuthorization(db.Model):
     username = db.Column(db.String(255), nullable=True)
     auth_time = db.Column(db.Integer, nullable=True)
     claims = db.Column(db.JSON, nullable=True)
+
+
+class ProviderKey(db.Model):
+    """Public signing key of the identity provider, archived when seen.
+
+    Identity providers replace their signing keys. The ID tokens stored in
+    the signatures of datasets stay valid; to verify them the key they were
+    signed with is kept here and published at ``/identity/keys``.
+    """
+
+    __tablename__ = "oauth2_provider_key"
+    __table_args__ = (
+        db.UniqueConstraint("issuer", "kid", name="uq_oauth2_provider_key"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    issuer = db.Column(db.String(255), nullable=False, index=True)
+    kid = db.Column(db.String(255), nullable=False)
+    # The public key as a JSON Web Key
+    jwk = db.Column(db.JSON, nullable=False)
+    first_seen_at = db.Column(db.DateTime, nullable=False)
+    last_seen_at = db.Column(db.DateTime, nullable=False)

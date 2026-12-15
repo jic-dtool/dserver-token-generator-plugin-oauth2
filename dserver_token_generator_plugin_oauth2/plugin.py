@@ -9,20 +9,26 @@ import logging
 
 from flask import Flask
 
+from dservercore import IdentityProviderABC
+
 from .blueprint import oauth2_bp
+from . import identity, signing
 from .config import PluginConfig
 
 logger = logging.getLogger(__name__)
 
 
-class OAuth2TokenGeneratorPlugin:
+class OAuth2TokenGeneratorPlugin(IdentityProviderABC):
     """
     OAuth2 Token Generator Plugin for dserver.
 
     This plugin provides OAuth 2.0 authentication for users via any
     OAuth2/OIDC compliant Identity Provider and issues JWT tokens.
 
-    Implements the dservercore ExtensionABC interface.
+    Implements the dservercore ExtensionABC interface, and its
+    IdentityProviderABC interface: it knows which identity (e.g. ORCID iD)
+    a user logged in with, and obtains and verifies the signatures users
+    make with it (see the identity and signing modules).
     """
 
     def __init__(self, app: Flask = None):
@@ -93,6 +99,30 @@ class OAuth2TokenGeneratorPlugin:
         Required by dservercore PluginABC but not used for authentication.
         """
         pass
+
+    # --- dservercore IdentityProviderABC ---------------------------------
+
+    @property
+    def provider_signs(self):
+        return identity.provider_signs()
+
+    def identity_of(self, jwt_claims):
+        return identity.identity_of(jwt_claims)
+
+    def signature_issuers(self):
+        return identity.signature_issuers()
+
+    def verify_signature(self, token, nonce, expected_id):
+        return identity.verify_signature(token, nonce, expected_id)
+
+    def sign(self, identity_, nonce):
+        return identity.sign(identity_, nonce)
+
+    def signing_keys(self):
+        return identity.signing_keys()
+
+    def signing_url(self, uri, return_url=None):
+        return signing.signing_url(uri, return_url=return_url)
 
     def get_config(self):
         """

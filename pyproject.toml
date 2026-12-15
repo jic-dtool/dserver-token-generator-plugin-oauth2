@@ -23,7 +23,11 @@ dependencies = [
     "requests>=2.0.0",
     "PyJWT>=2.0.0",
     "cryptography>=3.4.0",
+    # Needs dservercore.IdentityProviderABC, which is newer than dservercore
+    # 0.23.2; pin the release that has it once it is out.
     "dservercore>=0.23.0",
+    # Verifies and signs the tokens of signatures of datasets
+    "dtool-identity-oidc",
 ]
 
 [project.optional-dependencies]

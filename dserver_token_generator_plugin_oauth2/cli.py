@@ -85,6 +85,8 @@ def show_preset(name):
     if preset.get("userinfo_url"):
         click.echo(f'OAUTH2_USERINFO_URL: "{preset["userinfo_url"]}"')
     click.echo(f'OAUTH2_SCOPE: "{preset["scope"]}"')
+    if preset.get("issuer"):
+        click.echo(f'OAUTH2_ISSUER: "{preset["issuer"]}"')
 
     # Format attribute map
     attr_map = ",".join(f"{k}:{v}" for k, v in preset["attribute_map"].items())
