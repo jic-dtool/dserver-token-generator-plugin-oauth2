@@ -9,8 +9,8 @@ This blueprint provides the following endpoints:
 - POST /auth/oauth2/refresh - Refresh a JWT token, at most until
   JWT_MAX_SESSION_HOURS after the original login
 - POST /auth/oauth2/verify - Verify a JWT token
-- GET /auth/oauth2/confirm - Confirm being the creator of a dataset with
-  the identity provider (see the confirmation module)
+- GET /auth/oauth2/sign - Sign a dataset with the identity provider (see
+  the signing module)
 """
 
 import logging
@@ -243,12 +243,12 @@ def callback():
     try:
         config = get_config()
 
-        # A callback that belongs to the confirmation of a creator
-        # identity (see the confirmation module) is no login.
+        # A callback that belongs to the signing of a dataset (see the
+        # signing module) is no login.
         state = request.args.get("state")
-        pending = confirmation.pending_confirmation(state)
+        pending = signing.pending_signing(state)
         if pending is not None:
-            return confirmation.complete_confirmation(pending)
+            return signing.complete_signing(pending)
 
         # Verify state for CSRF protection
         stored_state = session.pop("oauth2_state", None)
@@ -494,14 +494,13 @@ def auth_info():
         "provider": config.oauth2.name,
         "login_url": url_for("oauth2_auth.login", _external=True),
         "configured": bool(config.oauth2.authorization_url and config.oauth2.client_id),
-        # Whether the identity provider signs confirmations of creator
-        # identities (GET /auth/oauth2/confirm?uri=<dataset URI>)
-        "provider_signs_confirmations":
-            identity.provider_signs_confirmations(),
+        # Whether the identity provider signs datasets itself (see the
+        # signing module)
+        "provider_signs": identity.provider_signs(),
     })
 
 
 # Device authorization flow routes are registered on this blueprint.
 from . import device_flow  # noqa: E402,F401
-# So are the routes confirming creator identities.
-from . import confirmation, identity  # noqa: E402,F401
+# So is the route for signing datasets with the identity provider.
+from . import identity, signing  # noqa: E402,F401

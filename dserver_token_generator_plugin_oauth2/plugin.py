@@ -11,8 +11,8 @@ from flask import Flask
 
 from dservercore import IdentityProviderABC
 
-from . import identity
 from .blueprint import oauth2_bp
+from . import identity, signing
 from .config import PluginConfig
 
 logger = logging.getLogger(__name__)
@@ -27,8 +27,8 @@ class OAuth2TokenGeneratorPlugin(IdentityProviderABC):
 
     Implements the dservercore ExtensionABC interface, and its
     IdentityProviderABC interface: it knows which identity (e.g. ORCID iD)
-    a user logged in with, and obtains and verifies signed confirmations of
-    it (see the identity module).
+    a user logged in with, and obtains and verifies the signatures users
+    make with it (see the identity and signing modules).
     """
 
     def __init__(self, app: Flask = None):
@@ -103,26 +103,26 @@ class OAuth2TokenGeneratorPlugin(IdentityProviderABC):
     # --- dservercore IdentityProviderABC ---------------------------------
 
     @property
-    def provider_signs_confirmations(self):
-        return identity.provider_signs_confirmations()
+    def provider_signs(self):
+        return identity.provider_signs()
 
     def identity_of(self, jwt_claims):
         return identity.identity_of(jwt_claims)
 
-    def confirmation_issuers(self):
-        return identity.confirmation_issuers()
+    def signature_issuers(self):
+        return identity.signature_issuers()
 
-    def verify_confirmation(self, token, nonce, expected_id):
-        return identity.verify_confirmation(token, nonce, expected_id)
+    def verify_signature(self, token, nonce, expected_id):
+        return identity.verify_signature(token, nonce, expected_id)
 
-    def sign_confirmation(self, identity_, nonce):
-        return identity.sign_confirmation(identity_, nonce)
+    def sign(self, identity_, nonce):
+        return identity.sign(identity_, nonce)
 
     def signing_keys(self):
         return identity.signing_keys()
 
-    def confirmation_url(self, uri, return_url=None):
-        return identity.confirmation_url(uri, return_url=return_url)
+    def signing_url(self, uri, return_url=None):
+        return signing.signing_url(uri, return_url=return_url)
 
     def get_config(self):
         """

@@ -13,7 +13,7 @@ and this project adheres to `Semantic Versioning <https://semver.org/spec/v2.0.0
 Upgrading: run ``flask db migrate`` and ``flask db upgrade`` to create the
 ``oauth2_provider_key`` table. For ORCID, set ``OAUTH2_SCOPE`` to ``openid``
 (instead of ``/authenticate``) and ``OAUTH2_ISSUER`` to ``https://orcid.org``
-to let ORCID sign confirmations.
+to let ORCID sign datasets.
 
 Added
 ~~~~~
@@ -21,23 +21,30 @@ Added
 - The plugin is the identity provider of dserver
   (``dservercore.IdentityProviderABC``): it tells dserver which identity a
   user logged in with, ``<OAUTH2_ISSUER>/<id at the provider>`` (e.g.
-  ``https://orcid.org/0000-0002-1825-0097``), which dserver stores in
-  datasets as the identity of their creator
-- Confirmations of creator identities signed by the identity provider:
-  ``GET /auth/oauth2/confirm?uri=<dataset URI>`` sends the user through the
-  provider with the nonce of the dataset, and the ID token that comes back
-  is stored in the dataset. Works with OpenID Connect providers
-  (``OAUTH2_ISSUER`` set and ``openid`` in ``OAUTH2_SCOPE``); the
-  confirmation is a statement by the provider that can be verified without
-  this server
-- Confirmations signed by this server, with the key it signs its tokens
-  with, for all providers. Its public key is published by dserver at
-  ``/identity/keys``; ``OAUTH2_BASE_URL`` is the issuer
+  ``https://orcid.org/0000-0002-1825-0097``), with which the user signs
+  datasets, e.g. as their creator
+- Signatures by the identity provider: ``GET /auth/oauth2/sign``, at the URL
+  dserver hands out to a logged-in user (``POST
+  /signatures/<uri>/request``), sends the user through the provider with
+  the nonce of the statement to sign, and the ID token that comes back is
+  stored with the statement as a signature of the dataset. The web browser
+  returns with the query parameter ``signature`` set to ``signed`` or
+  ``failed``. Works with OpenID Connect providers (``OAUTH2_ISSUER`` set and
+  ``openid`` in ``OAUTH2_SCOPE``); the signature is a statement by the
+  provider that can be verified without this server
+- Only a user who may sign the dataset is sent to the provider, and only an
+  ID token for the identity the user is logged in to dserver with is
+  stored: nobody signs for somebody else
+- Signatures by this server, with the key it signs its tokens with, for all
+  providers. Its public key is published by dserver at ``/identity/keys``;
+  ``OAUTH2_BASE_URL`` is the issuer
 - The signing keys of the identity provider are archived when seen (table
   ``oauth2_provider_key``) and published at ``/identity/keys``, so that
-  confirmations can be verified after the provider has replaced its keys
+  signatures can be verified after the provider has replaced its keys
 - ``OAUTH2_ISSUER``, ``OAUTH2_JWKS_URL``, ``OAUTH2_IDENTITY_SCHEME`` and
-  ``OAUTH2_PROVIDER_SIGNS_CONFIRMATIONS``
+  ``OAUTH2_PROVIDER_SIGNS``
+- ``GET /auth/oauth2/info`` tells whether the provider signs
+  (``provider_signs``)
 
 Changed
 ~~~~~~~

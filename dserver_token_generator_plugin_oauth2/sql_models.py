@@ -41,9 +41,8 @@ class ProviderKey(db.Model):
     """Public signing key of the identity provider, archived when seen.
 
     Identity providers replace their signing keys. The ID tokens stored in
-    datasets as confirmations of creator identities stay valid; to verify
-    them the key they were signed with is kept here and published at
-    ``/identity/keys``.
+    the signatures of datasets stay valid; to verify them the key they were
+    signed with is kept here and published at ``/identity/keys``.
     """
 
     __tablename__ = "oauth2_provider_key"

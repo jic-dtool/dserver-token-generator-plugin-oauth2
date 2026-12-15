@@ -62,19 +62,20 @@ class OAuth2ProviderConfig:
 
     # OpenID Connect issuer of the provider, e.g. "https://orcid.org". The
     # identity of a user is "<issuer>/<id at the provider>"; it is stored
-    # in datasets as the identity of their creator. Leave empty for
-    # providers that are not OpenID Connect providers: the identity is then
-    # the id at the provider, and only this server confirms it.
+    # what datasets name as their creator and what signatures name as
+    # their subject. Leave empty for providers that are not OpenID Connect
+    # providers: the identity is then the id at the provider, and only this
+    # server signs for it.
     issuer: str = ""
     # Where the provider publishes its signing keys (default: as named by
     # <issuer>/.well-known/openid-configuration)
     jwks_url: str = ""
-    # Kind of identity, stored in datasets as creator_scheme (default: the
-    # provider name)
+    # Kind of identity, as datasets name it in creator_scheme and
+    # signatures in scheme (default: the provider name)
     identity_scheme: str = ""
-    # Let the provider sign confirmations of creator identities (needs an
-    # issuer and the "openid" scope)
-    provider_signs_confirmations: bool = True
+    # Let the provider sign datasets itself (needs an issuer and the
+    # "openid" scope)
+    provider_signs: bool = True
 
     @classmethod
     def from_env(cls) -> "OAuth2ProviderConfig":
@@ -118,8 +119,8 @@ class OAuth2ProviderConfig:
             issuer=os.environ.get("OAUTH2_ISSUER", ""),
             jwks_url=os.environ.get("OAUTH2_JWKS_URL", ""),
             identity_scheme=os.environ.get("OAUTH2_IDENTITY_SCHEME", ""),
-            provider_signs_confirmations=os.environ.get(
-                "OAUTH2_PROVIDER_SIGNS_CONFIRMATIONS", "true"
+            provider_signs=os.environ.get(
+                "OAUTH2_PROVIDER_SIGNS", "true"
             ).lower() == "true",
         )
 
@@ -241,7 +242,7 @@ PROVIDER_PRESETS = {
         "token_url": "https://orcid.org/oauth/token",
         "userinfo_url": "",  # ORCID returns user info in token response
         # "openid" authorizes what "/authenticate" does and makes ORCID
-        # issue signed ID tokens, which confirm creator identities.
+        # issue signed ID tokens, with which users sign datasets.
         "scope": "openid",
         "issuer": "https://orcid.org",
         "attribute_map": {

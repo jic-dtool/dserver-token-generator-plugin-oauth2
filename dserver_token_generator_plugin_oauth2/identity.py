@@ -1,23 +1,23 @@
-"""Identities of users, and confirmations of creator identities.
+"""Identities of users, and signatures made with them.
 
 A user who logs in proves to the identity provider that they hold an
-identity, e.g. an ORCID iD. dserver stores such identities in datasets as
-the identity of their creator, together with a *confirmation*: a token
-stating that the holder of the identity confirmed being the creator of the
-dataset (see ``dtoolcore.identity``). This module implements
-``dservercore.IdentityProviderABC`` for the plugin:
+identity, e.g. an ORCID iD. With it the user can sign a frozen dataset, e.g.
+as its creator: a *signature* is a statement about the dataset together
+with a token an issuer signed for that statement (see
+``dtoolcore.signature`` and ``dservercore.signatures``). This module
+implements ``dservercore.IdentityProviderABC`` for the plugin:
 
 - The identity of a user is ``<issuer>/<id at the provider>`` for OpenID
   Connect providers (``OAUTH2_ISSUER``), e.g.
   ``https://orcid.org/0000-0002-1825-0097``, and the id at the provider
   otherwise.
-- The identity provider signs the confirmation itself, if it is an OpenID
-  Connect provider: the user is sent through the provider with the nonce of
-  the dataset, and the ID token that comes back carries it (``/confirm``
-  and the callback). Such a confirmation is a statement by the provider
-  and does not depend on this server.
-- This server signs a confirmation with the key it signs its own tokens
-  with, vouching for a login. Its public key is published at
+- The identity provider signs itself, if it is an OpenID Connect provider:
+  the user is sent through the provider with the nonce of the statement,
+  and the ID token that comes back carries it (see the signing module).
+  Such a signature is a statement by the provider and does not depend on
+  this server.
+- This server signs with the key it signs its own tokens with, vouching for
+  a login. Its public key is published at
   ``<OAUTH2_BASE_URL>/identity/keys``.
 - The keys of the identity provider are archived when seen, so that tokens
   can still be verified after the provider has replaced its keys.
@@ -25,7 +25,6 @@ dataset (see ``dtoolcore.identity``). This module implements
 
 import logging
 from datetime import datetime, timezone
-from urllib.parse import urlencode
 
 import dtool_identity_oidc
 from dservercore import ValidationError
@@ -44,7 +43,7 @@ def _jwt_generator():
 
 
 def server_issuer():
-    """Return the issuer of confirmations signed by this server."""
+    """Return the issuer of signatures made by this server."""
     return _config().base_url.rstrip("/")
 
 
@@ -53,15 +52,15 @@ def provider_issuer():
     return _config().oauth2.issuer.rstrip("/") or None
 
 
-def provider_signs_confirmations():
-    """Return True if the identity provider signs confirmations.
+def provider_signs():
+    """Return True if the identity provider signs datasets itself.
 
     That takes an OpenID Connect provider: it issues ID tokens, signed with
     keys it publishes, that repeat the nonce of the request.
     """
     oauth2 = _config().oauth2
     return bool(
-        oauth2.provider_signs_confirmations
+        oauth2.provider_signs
         and provider_issuer()
         and oauth2.authorization_url
         and "openid" in oauth2.scope.split()
@@ -90,7 +89,8 @@ def identity_of(jwt_claims):
     }
 
 
-def confirmation_issuers():
+def signature_issuers():
+    """Return the issuers whose signatures this server verifies."""
     issuers = [server_issuer()]
     if provider_issuer():
         issuers.append(provider_issuer())
@@ -199,11 +199,15 @@ def signing_keys():
 
 
 # --------------------------------------------------------------------------
-# Confirmations
+# Signatures
 # --------------------------------------------------------------------------
 
-def verify_confirmation(token, nonce, expected_id):
-    """Return the claims of a confirmation token; raise ValidationError."""
+def verify_signature(token, nonce, expected_id):
+    """Return the claims of the token of a signature; raise ValidationError.
+
+    The token has to be signed by this server or by the identity provider,
+    for the identity and with the nonce.
+    """
     try:
         header, unverified = dtool_identity_oidc.unverified_token(token)
         issuer = str(unverified.get("iss", "")).rstrip("/")
@@ -214,7 +218,7 @@ def verify_confirmation(token, nonce, expected_id):
             keys = provider_keys(header.get("kid"))
         else:
             raise ValidationError(
-                "Confirmations issued by {} are not accepted".format(
+                "Signatures issued by {} are not accepted".format(
                     issuer or "nobody"))
         return dtool_identity_oidc.verify_token(
             token, nonce=nonce, expected_id=expected_id, issuer=issuer,
@@ -223,29 +227,18 @@ def verify_confirmation(token, nonce, expected_id):
         raise ValidationError(str(e))
 
 
-def sign_confirmation(identity, nonce):
-    """Return a confirmation signed by this server, or None."""
+def sign(identity, nonce):
+    """Return a token for the identity signed by this server, or None."""
     oauth2 = _config().oauth2
     try:
         private_key = _jwt_generator().private_key
     except Exception as e:
-        logger.warning("This server cannot sign confirmations: %s", e)
+        logger.warning("This server cannot sign: %s", e)
         return None
-    return dtool_identity_oidc.sign_confirmation(
+    return dtool_identity_oidc.sign_token(
         private_key, server_issuer(), identity["id"], nonce,
         claims={
             "scheme": identity.get("scheme"),
             # How the server knows: the user logged in with this provider.
             "provider": oauth2.name,
         })
-
-
-def confirmation_url(uri, return_url=None):
-    """Return where the user confirms with the identity provider."""
-    if not provider_signs_confirmations():
-        return None
-    query = {"uri": uri}
-    if return_url:
-        query["next"] = return_url
-    return "{}/auth/oauth2/confirm?{}".format(
-        server_issuer(), urlencode(query))

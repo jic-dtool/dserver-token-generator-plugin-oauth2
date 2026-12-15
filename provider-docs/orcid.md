@@ -95,8 +95,8 @@ environment:
 
   # ORCID-specific settings
   # "openid" authorizes what "/authenticate" does and makes ORCID issue
-  # signed ID tokens; with the issuer, ORCID signs confirmations of the
-  # creator identity of datasets.
+  # signed ID tokens; with the issuer, ORCID signs datasets for their
+  # creators.
   OAUTH2_SCOPE: "openid"
   OAUTH2_ISSUER: "https://orcid.org"   # sandbox: https://sandbox.orcid.org
   OAUTH2_ATTRIBUTE_MAP: "orcid:user_id,name:display_name"
@@ -183,11 +183,13 @@ For dserver, use `openid`. It authorizes the same as `/authenticate` (ORCID
 asks to use one or the other, not both) and makes ORCID return an ID token:
 a statement that the holder of an ORCID iD authenticated, signed with a key
 ORCID publishes at `https://orcid.org/oauth/jwks`. The token repeats the
-`nonce` of the request, which dserver sets to a hash of a dataset when a
-user confirms being its creator (`GET /auth/oauth2/confirm`). The token is
-stored in the dataset: anyone can verify, with ORCID's key and without
-dserver, that the holder of the ORCID iD confirmed being the creator of
-that dataset.
+`nonce` of the request. When a user signs a dataset, e.g. as its creator,
+dserver sends them to ORCID with the hash of a statement about the dataset
+as the nonce (`GET /auth/oauth2/sign`), and stores statement and token as a
+signature next to the dataset: anyone can verify, with ORCID's key and
+without dserver, that the holder of the ORCID iD signed that statement.
+dserver only stores a token for the ORCID iD the user logged in to dserver
+with.
 
 The ID token carries the ORCID iD (`sub`) and may carry the name of the
 user as ORCID returns it; dserver stores the token as issued and takes

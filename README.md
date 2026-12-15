@@ -71,33 +71,45 @@ OAUTH2_CLIENT_SECRET: "${OAUTH2_CLIENT_SECRET:-}"
 | `OAUTH2_USERINFO_URL` | OIDC userinfo endpoint | (none) |
 | `OAUTH2_SCOPE` | OAuth2 scopes to request | `openid` |
 | `OAUTH2_REDIRECT_URI` | Callback URL | `{OAUTH2_BASE_URL}/auth/oauth2/callback` |
-| `OAUTH2_ISSUER` | OpenID Connect issuer of the provider, e.g. `https://orcid.org`; see [Creator identities](#creator-identities) | (none) |
+| `OAUTH2_ISSUER` | OpenID Connect issuer of the provider, e.g. `https://orcid.org`; see [Signatures](#signatures) | (none) |
 | `OAUTH2_JWKS_URL` | Where the provider publishes its signing keys | discovered from the issuer |
-| `OAUTH2_IDENTITY_SCHEME` | Kind of identity, stored in datasets as `creator_scheme` | `OAUTH2_PROVIDER_NAME` |
-| `OAUTH2_PROVIDER_SIGNS_CONFIRMATIONS` | Let the provider sign confirmations of creator identities | `true` |
+| `OAUTH2_IDENTITY_SCHEME` | Kind of identity, named in datasets as `creator_scheme` and in signatures as `scheme` | `OAUTH2_PROVIDER_NAME` |
+| `OAUTH2_PROVIDER_SIGNS` | Let the provider sign datasets | `true` |
 
-#### Creator identities
+#### Signatures
 
-dtool datasets can name the identity of their creator and carry a signed
-confirmation of it (see `dtoolcore.identity`). This plugin tells dserver
-which identity a user logged in with, and obtains the confirmations:
+A frozen dtool dataset can be signed: someone who proved who they are
+vouches for it, e.g. as its creator (see `dtoolcore.signature`). A signature
+is a record of its own that is added next to the dataset; nothing else in
+the dataset changes. This plugin tells dserver which identity a user logged
+in with, and obtains the signatures:
 
 - The identity of a user is `<OAUTH2_ISSUER>/<id at the provider>`, e.g.
   `https://orcid.org/0000-0002-1825-0097`. Without `OAUTH2_ISSUER` it is the
   id at the provider.
 - With an OpenID Connect provider (`OAUTH2_ISSUER` set, `openid` in
-  `OAUTH2_SCOPE`) the provider signs: `GET /auth/oauth2/confirm?uri=<dataset
-  URI>` sends the user through the provider with the nonce of the dataset
-  and stores the ID token that comes back in the dataset. Such a
-  confirmation is a statement by the provider; it can be verified without
-  this dserver, and after the dataset has left it.
+  `OAUTH2_SCOPE`) the provider signs. A logged-in user asks dserver to sign
+  a dataset (`POST /signatures/<uri>/request`) and gets a URL to open in a
+  web browser, `GET /auth/oauth2/sign?uri=<dataset URI>&ticket=<ticket>`.
+  It sends the user through the provider with the nonce of the statement to
+  sign and stores the ID token that comes back, with the statement, as a
+  signature of the dataset. The browser then returns to the web app with
+  the query parameter `signature` set to `signed` or `failed`. Such a
+  signature is a statement by the provider; it can be verified without this
+  dserver, and after the dataset has left it.
+- Nobody signs for somebody else. The ticket in the URL names the user who
+  asked and is valid for ten minutes; only a user who may sign the dataset
+  is sent to the provider (who the dataset names as its creator or, if it
+  names nobody, who uploaded it); and only an ID token for the identity the
+  user is logged in to dserver with is stored. Who authenticates at the
+  provider as somebody else signs nothing.
 - This dserver can sign instead, vouching for the login, with the key it
   signs its tokens with (`JWT_PRIVATE_KEY_FILE`). `OAUTH2_BASE_URL` is the
-  issuer of these confirmations and must be the public address of dserver:
-  its key is looked up at `{OAUTH2_BASE_URL}/identity/keys`.
+  issuer of these signatures and must be the public address of dserver: its
+  key is looked up at `{OAUTH2_BASE_URL}/identity/keys`.
 - The signing keys of the provider are archived in dserver's SQL database
-  when seen, and published at `/identity/keys`, so that confirmations can
-  still be verified after the provider has replaced its keys. Run `flask db
+  when seen, and published at `/identity/keys`, so that signatures can still
+  be verified after the provider has replaced its keys. Run `flask db
   migrate` and `flask db upgrade` to create the table.
 
 #### Attribute Mapping
